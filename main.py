@@ -20,7 +20,7 @@ MIXDROP_EMAIL = os.getenv('MIXDROP_EMAIL')
 MIXDROP_FOLDER_ID = os.getenv('MIXDROP_FOLDER_ID')
 PORT = int(os.getenv('PORT', 10000))
 
-LINKS = [ "https://www.cam4.com/yelsha_29",
+LINKS = [ " ",
          
 
 ]
@@ -144,7 +144,7 @@ async def split_and_send_telegram(bot, full_file, title, part_label):
 # ======================================================
 # FULL RECORD + PART 2 AUTO + PIN
 # RECORD ONLY WHEN LIVE
-# 20 MIN = 1 PART -> MIXDROP (FOLDER) -> NEXT PART
+# 180MB = 1 PART -> MIXDROP (FOLDER) -> NEXT PART
 # ======================================================
 async def record_live(url, title, thumb_url=None):
     os.makedirs('downloads', exist_ok=True)
@@ -163,7 +163,7 @@ async def record_live(url, title, thumb_url=None):
     total_tg_parts = 0
     full_part_no = 0
 
-    # Loop for Part 2, Part 3 if live disconnects OR 20 min finished
+    # Loop for Part 2, Part 3 if live disconnects OR 180MB finished
     while True:
         # Check if live still exists - only 1 time
         m3u8 = get_m3u8_link(url)
@@ -178,9 +178,9 @@ async def record_live(url, title, thumb_url=None):
             except: pass
 
         full_file = f"downloads/{safe_title}_{label.replace(' ','_')}.mp4"
-        cmd = ['ffmpeg', '-y', '-reconnect', '1', '-reconnect_streamed', '1', '-reconnect_delay_max', '3', '-i', m3u8, '-t', '1200', '-c', 'copy', '-bsf:a', 'aac_adtstoasc', full_file]
+        cmd = ['ffmpeg', '-y', '-reconnect', '1', '-reconnect_streamed', '1', '-reconnect_delay_max', '3', '-i', m3u8, '-fs', '180M', '-c', 'copy', '-bsf:a', 'aac_adtstoasc', full_file]
         print(f"Recording {label}...")
-        try: subprocess.run(cmd, capture_output=True, timeout=1300)
+        try: subprocess.run(cmd, capture_output=True, timeout=7200)
         except: print(f"{label} Timeout")
 
         if not os.path.exists(full_file) or os.path.getsize(full_file) < 100000:
@@ -229,7 +229,7 @@ async def record_live(url, title, thumb_url=None):
         text += "\nRecording Complete!\nThanks for Watching!"
 
         try:
-            # 1. Thumbnail එක වෙනම යවන්න - Caption එක පොඩියට
+            # 1. Send thumbnail separately - Small caption
             if thumb_path and os.path.exists(thumb_path):
                 try:
                     with open(thumb_path, 'rb') as photo:
@@ -241,7 +241,7 @@ async def record_live(url, title, thumb_url=None):
             else:
                 print(f"No Thumb File: {thumb_path}")
 
-            # 2. Links ටික Text Message එකක් විදිහට යවන්න - Pin වෙන්නේ මේක
+            # 2. Send links as a text message - This will be pinned
             sent = await bot_app.bot.send_message(chat_id=CHANNEL_ID, text=text)
             try:
                 await bot_app.bot.pin_chat_message(chat_id=CHANNEL_ID, message_id=sent.message_id, disable_notification=True)
